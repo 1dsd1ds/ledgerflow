@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>衡账 LedgerFlow</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/app.css"><script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#155bd7"/><path d="M8 10h18M8 16h10M8 22h7M19 22l3 3 6-8" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>衡账 <span>LedgerFlow</span></div>
+<nav><button id="home" class="active">对账工作台</button><button id="history">批次记录</button></nav>
+<div class="account"><span id="env"></span><select id="merchant" aria-label="当前商户"><option>M01</option><option>M02</option></select>
+<button id="identity">登录</button></div>
+</div></header>
+<main class="wrap" id="main" hidden>
+<div class="heading"><div><h1 id="title">对账工作台</h1><p id="sub"></p></div>
+<div class="actions"><button id="refresh" aria-label="刷新数据">刷新</button><button id="openImport">导入账单</button><button id="run" class="blue">发起对账</button></div></div>
+<section id="workspace">
+<div id="summary" class="stats"></div>
+<div class="panel">
+<div class="toolbar"><h2>交易明细</h2><div class="tools">
+<input id="search" type="search" maxlength="48" placeholder="搜索交易号" aria-label="搜索交易号">
+<select id="filter" aria-label="筛选交易"><option value="DIFF">全部差异</option><option value="ALL">全部交易</option><option value="OPEN">待复核</option><option value="REVIEWED">已复核</option><option value="RESOLVED">已解决</option><option value="AMOUNT_DIFF">金额不符</option><option value="STATUS_DIFF">状态不符</option><option value="LOCAL_ONLY">渠道缺单</option><option value="CHANNEL_ONLY">本地缺单</option><option value="MATCH">已匹配</option><option value="CHANNEL_CONFLICT">渠道冲突</option><option value="TYPE_DIFF">类型不符</option></select>
+<select id="revision" aria-label="对账批次"></select></div></div>
+<div class="scroll"><table><thead><tr><th>交易号</th><th>类型</th><th class="money">本地金额（元）</th><th class="money">渠道金额（元）</th><th>对账结果</th><th>工单状态</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div>
+<footer><span id="count"></span><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></footer>
+</div></section>
+<section id="logs" hidden></section>
+</main>
+<dialog id="detail"><div class="dialogHead"><h2>交易详情</h2><button data-close>关闭</button></div>
+<div id="facts"></div>
+<form id="reviewForm"><label for="note">复核意见</label><textarea required id="note" maxlength="200" rows="3" placeholder="填写核查结果或后续处理建议"></textarea><button class="blue" id="review">提交复核</button></form>
+</dialog>
+<dialog id="upload"><div class="dialogHead"><h2>导入账单</h2><button data-close>关闭</button></div>
+<form id="importForm">
+<label>账单来源<select id="kind"><option value="LOCAL">本地流水</option><option value="CHANNEL">渠道账单</option></select></label>
+<label>UTF-8 CSV 文件<input type="file" id="file" accept=".csv" required></label>
+<p>按文件中的商户号分别入账，单批最多 5 万行、8 MB。导入后需为受影响的商户分别发起对账。</p>
+<div class="actions"><a href="/demo/local.csv" download>本地样例</a><a href="/demo/channel_1.csv" download>渠道样例</a><button class="blue">确认导入</button></div>
+</form>
+<div id="extra"><h3>演示补单</h3><p>追加两条延迟到达的渠道记录。在 M02 重新对账后，查看 T000003-0 的处理历史。</p><button id="addDemo">导入补单样例</button></div>
+</dialog>
+<dialog id="login"><div class="dialogHead"><h2>登录衡账</h2></div>
+<form id="auth"><label>账号<select id="user"><option value="admin">平台管理员</option><option>M01</option><option>M02</option></select></label>
+<label id="pwd">密码<input id="password" autocomplete="current-password" type="password"></label><button class="blue">进入工作台</button></form></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

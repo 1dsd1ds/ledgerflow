@@ -1,0 +1,48 @@
+name: ledgerflow
+x-application: &application
+  image: eclipse-temurin:21-jre
+  working_dir: /app
+  volumes:
+    - ./ledgerflow.jar:/app/ledgerflow.jar:ro
+  command: ["java", "-Xmx512m", "-jar", "ledgerflow.jar"]
+  depends_on:
+    mysql:
+      condition: service_healthy
+  environment: &common
+    SPRING_PROFILES_ACTIVE: mysql
+    SERVER_ADDRESS: 0.0.0.0
+    DB_URL: "jdbc:mysql://mysql:3306/ledgerflow?rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&connectionTimeZone=Asia/Shanghai"
+    DB_USER: ledger
+    DB_PASSWORD: ${DB_PASSWORD:?required}
+    LEDGER_ADMIN_PASSWORD: ${LEDGER_ADMIN_PASSWORD:?required}
+    LEDGER_M01_PASSWORD: ${LEDGER_M01_PASSWORD:?required}
+    LEDGER_M02_PASSWORD: ${LEDGER_M02_PASSWORD:?required}
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: ledgerflow
+      MYSQL_USER: ledger
+      MYSQL_PASSWORD: ${DB_PASSWORD:?required}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  node-a:
+    <<: *application
+    ports: ["127.0.0.1:18098:8097"]
+    environment:
+      <<: *common
+      NODE_ID: node-a
+  node-b:
+    <<: *application
+    ports: ["127.0.0.1:18099:8097"]
+    environment:
+      <<: *common
+      NODE_ID: node-b
+volumes:
+  mysql-data: {}
