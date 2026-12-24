@@ -5,9 +5,11 @@
     <groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId>
     <version>3.3.5</version><relativePath/>
   </parent>
-  <groupId>cn.ledgerflow</groupId><artifactId>ledgerflow</artifactId><version>0.1.0</version>
+  <groupId>cn.ledgerflow</groupId><artifactId>ledgerflow</artifactId><version>0.2.0</version>
   <properties><java.version>21</java.version></properties>
   <dependencies>
+    <dependency><groupId>org.springframework.kafka</groupId><artifactId>spring-kafka</artifactId></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-redis</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-jdbc</artifactId></dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>

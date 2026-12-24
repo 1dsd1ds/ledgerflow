@@ -16,8 +16,14 @@ class Api {
     private final Ledger ledger;
     private final Queries queries;
     private final Security security;
-    Api(Ledger ledger, Queries queries, Security security){
-        this.ledger=ledger;this.queries=queries;this.security=security;
+    private final Outbox outbox;
+    Api(Ledger ledger, Queries queries, Security security,Outbox outbox){
+        this.ledger=ledger;this.queries=queries;this.security=security;this.outbox=outbox;
+    }
+    @PostMapping("/{id}/events/retry") Reply retry(Principal p,@PathVariable String id){
+        allow(p,"admin");
+        ledger.scope(id,false);
+        return ok(Map.of("queued",outbox.retry(id)));
     }
     record Reply(boolean success,Object data,String error){}
     record Access(String csrf,String demoKey){}
@@ -47,11 +53,11 @@ class Api {
     }
     @GetMapping("/{id}/items/{txn}") Reply detail(Principal p,@PathVariable String id,@PathVariable String txn,
             @RequestParam(defaultValue="0") int rev){
-        allow(p,id); return ok(queries.detail(id,txn,rev));
+        allow(p,id); return ok(queries.detail(id,Csv.requireTxn(txn),rev));
     }
     @PostMapping("/{id}/items/{txn}/review") Reply review(Principal p,@PathVariable String id,@PathVariable String txn,
             @RequestParam int version,@RequestParam String note){
-        allow(p,id); ledger.review(id,txn,version,note,p.getName());return ok(Map.of("reviewed",true));
+        allow(p,id); ledger.review(id,Csv.requireTxn(txn),version,note,p.getName());return ok(Map.of("reviewed",true));
     }
     @ExceptionHandler(Fault.class) ResponseEntity<Reply> failure(Fault e){
         return ResponseEntity.status(e.code).body(new Reply(false,null,e.getMessage()));

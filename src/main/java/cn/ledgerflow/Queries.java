@@ -14,13 +14,18 @@ import java.util.Set;
 class Queries {
     private final Ledger ledger;
     private final JdbcTemplate db;
-    Queries(Ledger ledger,JdbcTemplate db){this.ledger=ledger;this.db=db;}
+    private final SummaryCache cache;
+    private final Outbox outbox;
+    Queries(Ledger ledger,JdbcTemplate db,SummaryCache cache,Outbox outbox){
+        this.ledger=ledger;this.db=db;this.cache=cache;this.outbox=outbox;
+    }
 
     record Run(int rev,String worker,int total,int diffs,int duplicates,long elapsed,String time){}
     record Batch(int rev,String kind,int rows,String time){}
     record Count(String category,int count){}
+    record Progress(int parts,int done,int failures,List<String> workers){}
     record Board(int rev,int completed,boolean queued,boolean failed,int total,int diffs,int duplicates,
-                 List<Run> history,List<Batch> batches,List<Count> counts){}
+                 List<Run> history,List<Batch> batches,List<Count> counts,Progress progress,Outbox.Stats events){}
     Board board(String id){
         var s=ledger.scope(id,false);
         var runs=db.query("select * from recon_run where merchant=? order by rev desc limit 50",
@@ -28,10 +33,18 @@ class Queries {
                     rs.getInt("diffs"),rs.getInt("duplicates"),rs.getLong("elapsed_ms"),rs.getString("created_at")),id);
         var batches=db.query("select * from imports where merchant=? order by rev desc limit 50",
                 (rs,n)->new Batch(rs.getInt("rev"),rs.getString("source_kind"),rs.getInt("row_count"),rs.getString("created_at")),id);
-        var counts=db.query("select category,count(*) from result_line where merchant=? and rev=? group by category",
-                (rs,n)->new Count(rs.getString(1),rs.getInt(2)),id,s.completed());
+        var counts=cache.load(id,s.completed(),()->db.query(
+                "select category,count(*) from result_line where merchant=? and rev=? group by category",
+                (rs,n)->new Count(rs.getString(1),rs.getInt(2)),id,s.completed()));
+        var nodes=db.queryForList("select distinct worker from recon_part where merchant=? and rev=? and worker is not null order by worker",
+                String.class,id,s.rev());
+        var progress=db.queryForObject("""
+            select count(*),sum(case when phase='DONE' then 1 else 0 end),sum(case when phase='FAILED' then 1 else 0 end)
+            from recon_part where merchant=? and rev=?
+            """,(rs,n)->new Progress(rs.getInt(1),rs.getInt(2),rs.getInt(3),nodes),id,s.rev());
         Run latest=runs.isEmpty()?new Run(0,"",0,0,0,0,""):runs.getFirst();
-        return new Board(s.rev(),s.completed(),s.queued(),s.failed(),latest.total(),latest.diffs(),latest.duplicates(),runs,batches,counts);
+        return new Board(s.rev(),s.completed(),s.queued(),s.failed(),latest.total(),latest.diffs(),latest.duplicates(),
+                runs,batches,counts,progress,outbox.stats(id));
     }
     record Item(String txn,String category,String type,Long local,Long channel,int copies,String state,int version){}
     record Page(List<Item> rows,long total,int rev){}

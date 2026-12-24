@@ -60,6 +60,16 @@ class PlatformTest {
         read("M01/board","M01").andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
         run("M01").andExpect(status().isConflict());
     }
+    @Test @Order(1) void onlyAdminCanRetryWithCsrfAndKeysAreCanonical() throws Exception {
+        var retry="/api/M01/events/retry";
+        mvc.perform(post(retry).with(user("admin"))).andExpect(status().isForbidden());
+        mvc.perform(post(retry).with(user("M01")).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post(retry).with(user("admin")).with(csrf())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.queued").value(0));
+        read("M01/items/t1","M01").andExpect(status().isBadRequest());
+        mvc.perform(post("/api/M01/items/t1/review").with(user("M01")).with(csrf())
+                .param("version","1").param("note","确认")).andExpect(status().isBadRequest());
+    }
     @Test @Order(2) void invalidBatchAndIdempotentReimport() throws Exception {
         upload("LOCAL","oops".getBytes(UTF_8)).andExpect(status().isBadRequest());
         upload("LOCAL",fixture("local")).andExpect(status().isOk()).andExpect(jsonPath("$.data.inserted").value(16500));

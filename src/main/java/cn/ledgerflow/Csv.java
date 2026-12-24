@@ -8,6 +8,10 @@ final class Csv {
     record Line(String merchant, String ref, String txn, Rules.Payment payment) {}
     private static final Pattern ID = Pattern.compile("[A-Z0-9][A-Z0-9_-]{0,47}");
     private static final Pattern MONEY = Pattern.compile("[1-9][0-9]{0,11}");
+    static String requireTxn(String txn){
+        if(!ID.matcher(txn).matches()) throw new IllegalArgumentException("交易号格式无效");
+        return txn;
+    }
     static List<Line> read(String kind,String input) {
         String header = switch(kind) {
             case "LOCAL" -> "merchant_id,order_id,txn_id,type,amount_fen,status";

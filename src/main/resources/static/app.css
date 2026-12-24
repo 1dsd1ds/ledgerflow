@@ -57,6 +57,15 @@ footer{padding:14px 22px}
 #count{margin-right:auto}
 footer button,.dialogHead button{padding:5px 11px;font-size:13px}
 #logs .panel{margin-top:22px}
+.activity{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 22px}
+.activity section{padding:20px 22px;color:var(--muted);overflow-wrap:anywhere}
+.activity h2{margin-bottom:8px;color:#192a44}
+.activity strong{font-size:25px;color:var(--blue);font-variant-numeric:tabular-nums}
+.activity p{margin-top:10px}
+.activity progress{display:block;width:100%;height:8px;accent-color:var(--blue)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{padding:6px 10px}
+.chips b{color:var(--blue);margin-left:5px}
 dialog{color:inherit;width:min(530px,96vw);padding:26px;border:none;border-radius:16px;max-height:90vh}
 dialog::backdrop{background:#0c203957}
 .dialogHead{margin-bottom:23px}

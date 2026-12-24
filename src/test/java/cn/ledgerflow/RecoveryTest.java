@@ -18,7 +18,6 @@ class RecoveryTest {
     @Autowired JdbcTemplate db;
     @Autowired Ledger ledger;
     @Autowired Queries queries;
-    @Autowired Reconciler engine;
     @Autowired TransactionTemplate tx;
     @Autowired Worker worker;
 
@@ -30,8 +29,7 @@ class RecoveryTest {
         ledger.ingest("CHANNEL",fixture("demo/channel_1"),"admin");
         assertTrue(ledger.enqueue("M01"));
         tx.executeWithoutResult(status->{
-            var scope=ledger.scope("M01",true);
-            engine.execute(scope.merchant(),scope.rev());
+            worker.poll();
             assertEquals(17,db.queryForObject("select count(*) from result_line",Integer.class));
             status.setRollbackOnly();
         });

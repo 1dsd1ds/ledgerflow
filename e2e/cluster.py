@@ -49,6 +49,19 @@ def completed(merchant,rev):
         time.sleep(0.3)
     raise TimeoutError(merchant)
 
+def check_delivery(port,merchant):
+    deadline=time.monotonic()+120
+    while time.monotonic()<deadline:
+        board=request(port,merchant+'/board')
+        p=board['progress']
+        assert p['parts']==p['done']>0 and not p['failures'] and p['workers'],p
+        stats=board['events']
+        assert stats['dead']==0,stats
+        if stats['pending']==0 and stats['sent']==stats['received']>0:
+            return stats
+        time.sleep(0.5)
+    raise TimeoutError('工单事件尚未全部送达')
+
 def main():
     a,b=PORTS
     assert all(request(a,m+'/board')['rev']==0 for m in ('M01','M02')), '仅可在空白测试库运行'
@@ -69,6 +82,9 @@ def main():
             print(results,flush=True)
         assert request(a,'M02/items/T000003-0')['item']['state']=='RESOLVED'
         assert request(b,'M01/items/T000003-0')['item']['category']=='AMOUNT_DIFF'
+        receipts=tuple(pool.map(check_delivery,PORTS,('M01','M02')))
+        assert sum(s['received'] for s in receipts)==6500,receipts
+        print(receipts)
         print('双节点并发导入、对账、补单与商户隔离通过')
 
 if __name__=='__main__':

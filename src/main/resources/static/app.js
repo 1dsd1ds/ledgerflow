@@ -77,10 +77,25 @@ function logPanel(title,headers,rows){
     headers.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+escapeText(v)+'</td>').join('')+'</tr>').join('')+
     '</tbody></table></div></div>'
 }
+function activity({progress:p,events:e,counts,rev,completed},admin){
+  const categories=counts.filter(c=>c.category!=='MATCH')
+  const chips=categories.map(c=>'<button data-filter="'+escapeText(c.category)+'">'+
+    escapeText(labels[c.category])+' <b>'+c.count.toLocaleString()+'</b></button>').join('')
+  const retry=admin && e.dead?'<button id="retryEvents">重试失败事件</button>':''
+  return '<div class="activity"><section class="panel"><h2>分片进度 · #'+rev+'</h2>'+
+    (p.parts?'<strong>'+p.done+' / '+p.parts+'</strong>　失败 '+p.failures+
+      '<progress aria-label="已完成分片" value="'+p.done+'" max="'+p.parts+'"></progress>'+
+      '<p>已完成分片的节点　'+escapeText(p.workers.join('、')||'暂无')+'</p>':'<p>当前版本暂无分片记录</p>')+
+    '</section><section class="panel"><h2>工单事件 · '+escapeText(e.transport)+'投递</h2>'+
+    '<strong>'+e.received.toLocaleString()+'</strong> 条已接收　'+retry+
+    '<p>待发送 '+e.pending+'　已发送 '+e.sent+'　重试耗尽 '+e.dead+'</p></section></div>'+
+    '<section class="panel toolbar"><h2>差异分布'+(completed?' · #'+completed:'')+'</h2><div class="chips">'+
+      (chips||(completed?'本批次全部匹配':'暂无已发布批次'))+'</div></section>'
+}
 function renderBoard(b){
   const admin=credentials.name==='admin'
   const run=b.history[0]
-  const msg=b.failed?'执行失败，可重新发起':b.queued?'任务处理中，请稍候':b.rev>b.completed?'有新账单待对账':
+  const msg=b.failed?'分片执行失败，可重新发起':b.queued?'已完成分片 '+b.progress.done+' / '+b.progress.parts:b.rev>b.completed?'有新账单待对账':
     run?'上次完成于 '+stamp(run.time)+'　执行节点 '+run.worker:'请先导入账单'
   text('sub','商户 '+el('merchant').value+'　 /　'+msg)
   text('run',b.queued?'对账中…':b.failed?'重新对账':b.completed===b.rev && b.rev?'已完成对账':'发起对账')
@@ -91,7 +106,7 @@ function renderBoard(b){
   html('revision','<option value="0">最新批次</option>'+b.history.slice(1).map(r=>'<option value="'+r.rev+'">历史批次 #'+r.rev+'</option>').join(''))
   if(b.history.slice(1).some(x=>String(x.rev)===prev)) el('revision').value=prev
   summary(b)
-  html('logs',logPanel('对账记录',['版本','完成时间','执行节点','交易数','差异笔数','多余行','耗时（毫秒）'],
+  html('logs',activity(b,admin)+logPanel('对账记录',['版本','完成时间','发布节点','交易数','差异笔数','多余行','耗时（毫秒）'],
       b.history.map(r=>['#'+r.rev,stamp(r.time),r.worker,r.total,r.diffs,r.duplicates,r.elapsed]))+
     logPanel('导入记录',['版本','导入时间','来源','新增行数'],b.batches.map(r=>['#'+r.rev,stamp(r.time),labels[r.kind],r.rows])))
 }
@@ -113,12 +128,17 @@ async function refresh(){
   if(id!==renderId) return
   dashboard=b
   renderBoard(b)
+  if(b.queued || (!el('logs').hidden && (b.events.pending || b.events.received<b.events.sent)))
+    timer=setTimeout(safely(refresh),b.queued?800:2500)
+  if(!el('logs').hidden) {
+    el('main').hidden=false
+    return
+  }
   const args=new URLSearchParams({q:el('search').value.trim().toUpperCase(),filter:el('filter').value,page,rev:el('revision').value})
   const result=await request(endpoint('items?'+args))
   if(id!==renderId) return
   renderTable(result)
   el('main').hidden=false
-  if(b.queued) timer=setTimeout(safely(refresh),550)
 }
 function reset(){
   page=1
@@ -175,8 +195,25 @@ async function login(){
 el('identity').onclick=()=>{++renderId;clearTimeout(timer);credentials=null;el('main').hidden=true;el('login').showModal()}
 el('login').oncancel=e=>e.preventDefault()
 el('auth').onsubmit=safely(login)
-el('home').onclick=()=>toggle(false)
-el('history').onclick=()=>toggle(true)
+el('home').onclick=safely(()=>{toggle(false);return refresh()})
+el('history').onclick=safely(()=>{toggle(true);return refresh()})
+el('logs').onclick=safely(async e=>{
+  if(e.target.closest('#retryEvents')){
+    const merchant=el('merchant').value
+    const result=await request(endpoint('events/retry'),new URLSearchParams())
+    notify(merchant+' 已重新排队 '+result.queued+' 条事件')
+    return refresh()
+  }
+  const chip=e.target.closest('[data-filter]')
+  if(chip){
+    page=1
+    el('search').value=''
+    el('revision').value='0'
+    el('filter').value=chip.dataset.filter
+    toggle(false)
+    return refresh()
+  }
+})
 el('refresh').onclick=safely(refresh)
 el('merchant').onchange=safely(reset)
 el('rows').onclick=safely(e=>{
